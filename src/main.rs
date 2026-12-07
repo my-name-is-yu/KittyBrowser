@@ -31,7 +31,7 @@ mod trace;
 mod ui;
 
 const USAGE: &str = "\
-usage: kb [--name NAME] [--headless] [--scale N] [--dark | --light] [--devtools] [URL]
+usage: kb [--name NAME] [--headless] [--scale N] [--dark | --light] [--transparent] [--devtools] [URL]
        kb list             the kbs running now, numbered or named
        kb doctor           check this terminal and machine can run kb, and what to fix
        kb keys             the key bindings, and how to change them
@@ -43,6 +43,8 @@ usage: kb [--name NAME] [--headless] [--scale N] [--dark | --light] [--devtools]
   --scale N        device pixels per CSS pixel (default 2 on macOS, 1 elsewhere)
   --dark, --light  tell pages which colour scheme you prefer (default: follow
                    the terminal's background)
+  --transparent    give pages no background of their own: where a page paints
+                   none, the terminal's background, translucent or not, shows
   --devtools       serve Chrome DevTools on a local port, so F12 can open it;
                    any program on this machine can then reach the browser
   --headless       run in the background without a pane, for kb ctl alone; prints
@@ -103,6 +105,7 @@ fn main() {
         scale: if cfg!(target_os = "macos") { 2.0 } else { 1.0 },
         devtools: false,
         dark: None,
+        transparent: false,
         name: None,
     };
     let mut address = Vec::new();
@@ -123,6 +126,7 @@ fn main() {
             "--headless" => headless = true,
             "--dark" => options.dark = Some(true),
             "--light" => options.dark = Some(false),
+            "--transparent" => options.transparent = true,
             "--name" => match args.next() {
                 Some(name) => match control::check_name(&name) {
                     Ok(()) => options.name = Some(name),

@@ -1084,6 +1084,16 @@ impl Chrome {
         );
     }
 
+    /// Give pages a see-through background in place of Chrome's white, so
+    /// frames come with alpha and the terminal's background shows where a
+    /// page paints none.
+    pub fn transparent_background(&mut self) {
+        self.send_to_all(
+            "Emulation.setDefaultBackgroundColorOverride",
+            json!({"color": {"r": 0, "g": 0, "b": 0, "a": 0}}),
+        );
+    }
+
     /// Whether kb was started with `--devtools`, so `open_devtools` can work.
     pub fn has_devtools(&self) -> bool {
         self.devtools

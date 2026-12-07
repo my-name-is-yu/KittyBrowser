@@ -35,6 +35,9 @@ pub struct Options {
     /// Tell pages to use a dark (true) or light colour scheme, rather than
     /// following the terminal's background.
     pub dark: Option<bool>,
+    /// Pages get no background of their own (`--transparent`), so the
+    /// terminal's shows where a page paints none.
+    pub transparent: bool,
     /// The name given with --name: the kb answers to it, and keeps its own
     /// profile, rather than taking a number.
     pub name: Option<String>,
@@ -807,6 +810,9 @@ fn browse(
     };
     if let Some(dark) = options.dark {
         app.chrome.color_scheme(Some(dark));
+    }
+    if options.transparent {
+        app.chrome.transparent_background();
     }
     if let Some(error) = app.bindings.errors.first() {
         app.note(&format!("~/.kittybrowser/keys {error}"));

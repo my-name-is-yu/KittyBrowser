@@ -150,6 +150,9 @@ pub enum Why {
     Changed,
     /// Strips would have left too many placements.
     Placements,
+    /// The frame has see-through pixels: laid over what is on screen, a
+    /// strip would let the old page show through them.
+    SeeThrough,
 }
 
 /// The frame on screen and a hash of each cell-wide column of each of its
@@ -254,8 +257,10 @@ impl Layers {
         let old = self.shown.take().filter(|old| {
             (old.pixels.width, old.pixels.height, old.pixels.alpha) == (new.width, new.height, new.alpha)
         });
+        let see_through = new.alpha && new.data.chunks_exact(4).any(|pixel| pixel[3] != u8::MAX);
         let sent = match &old {
             None => Sent::Whole(Why::First),
+            Some(_) if see_through => Sent::Whole(Why::SeeThrough),
             Some(old) => {
                 let regions = find_regions(&old.hashes, &hashes, new.height as usize, cell.0, new.width);
                 let mut strips = Vec::new();
@@ -1071,6 +1076,38 @@ pub(crate) mod tests {
         );
         assert_eq!(moved(0..2, 0), None);
         assert_eq!(moved(0..8, 40), None);
+    }
+
+    #[test]
+    fn see_through_frames_go_whole() {
+        // Laid over the frame before, a strip's see-through pixels would
+        // show the old page: each such frame replaces what is there.
+        let (cols, rows, cell) = (2, 10, (4, 4));
+        let clear = |scrolled: u32| {
+            let opaque = page(scrolled);
+            let mut data = Vec::new();
+            for (n, pixel) in opaque.data.chunks_exact(3).enumerate() {
+                data.extend(pixel);
+                data.push(if n % 5 == 0 { 0 } else { u8::MAX });
+            }
+            Pixels { alpha: true, data, ..opaque }
+        };
+        let mut layers = Layers::default();
+        let mut out = Vec::new();
+        assert_eq!(layers.draw(&mut out, &encode(&clear(10)), cols, rows, cell, 2), Some(Sent::Whole(Why::First)));
+        assert_eq!(layers.draw(&mut out, &encode(&clear(16)), cols, rows, cell, 2), Some(Sent::Whole(Why::SeeThrough)));
+        // Opaque frames with an alpha channel still go in strips.
+        let opaque = |scrolled: u32| {
+            let mut pixels = clear(scrolled);
+            pixels.data.chunks_exact_mut(4).for_each(|pixel| pixel[3] = u8::MAX);
+            pixels
+        };
+        let mut layers = Layers::default();
+        assert_eq!(layers.draw(&mut out, &encode(&opaque(10)), cols, rows, cell, 2), Some(Sent::Whole(Why::First)));
+        assert_eq!(
+            layers.draw(&mut out, &encode(&opaque(16)), cols, rows, cell, 2),
+            Some(Sent::Strips { shift: 6, strips: 1 })
+        );
     }
 
     #[test]
